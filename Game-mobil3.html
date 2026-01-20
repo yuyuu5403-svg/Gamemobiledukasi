@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Game Mobil Edukasi Level</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+  margin: 0;
+  background: #0b3d0b;
+  font-family: Arial;
+  color: white;
+  text-align: center;
+}
+canvas {
+  display: block;
+  margin: auto;
+  background: #555;
+  touch-action: none;
+}
+#quiz, #gameOver {
+  display: none;
+  position: fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background: rgba(0,0,0,0.9);
+  padding-top: 80px;
+}
+button {
+  padding: 12px 20px;
+  margin: 10px;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+}
+</style>
+</head>
+<body>
+
+<h3>🚗 Game Mobil Edukasi</h3>
+Level: <span id="level">1</span> |
+Skor: <span id="score">0</span>
+<canvas id="game" width="300" height="500"></canvas>
+
+<!-- QUIZ -->
+<div id="quiz">
+  <h3 id="question"></h3>
+  <div id="answers"></div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOver">
+  <h2>💥 GAME OVER</h2>
+  <p>Level: <span id="finalLevel"></span></p>
+  <p>Skor: <span id="finalScore"></span></p>
+  <button onclick="restart()">🔄 Main Lagi</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = canvas.width, H = canvas.height;
+
+let score = 0;
+let level = 1;
+let gameOver = false;
+let paused = false;
+let roadOffset = 0;
+
+let player = { x: W/2-20, y: H-90, w:40, h:70 };
+let enemies = [];
+
+// SOAL EDUKASI
+const questions = [
+  { q:"Lampu merah artinya?", a:["Jalan","Berhenti","Pelan"], c:1 },
+  { q:"5 + 3 = ?", a:["6","7","8"], c:2 },
+  { q:"Helm berfungsi untuk?", a:["Gaya","Keamanan","Cepat"], c:1 }
+];
+
+function showQuiz(){
+  paused = true;
+  const q = questions[Math.floor(Math.random()*questions.length)];
+  document.getElementById("question").innerText = q.q;
+  const ans = document.getElementById("answers");
+  ans.innerHTML = "";
+
+  q.a.forEach((t,i)=>{
+    let b = document.createElement("button");
+    b.innerText = t;
+    b.onclick = ()=>{
+      document.getElementById("quiz").style.display="none";
+      if(i === q.c){
+        score += 150;
+        paused = false;
+      } else {
+        endGame(); // SALAH JAWAB = GAME OVER
+      }
+    };
+    ans.appendChild(b);
+  });
+  document.getElementById("quiz").style.display="block";
+}
+
+// MUSUH
+setInterval(()=>{
+  if(!paused && !gameOver){
+    enemies.push({
+      x: 60 + Math.random()*(W-120),
+      y: -80, w:40, h:70,
+      speed: 3 + level,
+      color:["#e53935","#1e88e5","#fbc02d"][Math.floor(Math.random()*3)]
+    });
+  }
+},1000);
+
+// KONTROL
+canvas.addEventListener("touchmove", e=>{
+  let r = canvas.getBoundingClientRect();
+  player.x = e.touches[0].clientX - r.left - player.w/2;
+  player.x = Math.max(50, Math.min(W-50-player.w, player.x));
+});
+
+// GAMBAR
+function drawRoad(){
+  ctx.fillStyle="#1b5e20";
+  ctx.fillRect(0,0,50,H);
+  ctx.fillRect(W-50,0,50,H);
+  ctx.fillStyle="#424242";
+  ctx.fillRect(50,0,W-100,H);
+  ctx.strokeStyle="#fff";
+  ctx.lineWidth=4;
+  ctx.setLineDash([20,20]);
+  ctx.lineDashOffset=roadOffset;
+  ctx.beginPath();
+  ctx.moveTo(W/2,0);
+  ctx.lineTo(W/2,H);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function drawCar(x,y,w,h,c){
+  ctx.fillStyle=c;
+  ctx.fillRect(x,y,w,h);
+  ctx.fillStyle="#bbdefb";
+  ctx.fillRect(x+6,y+10,w-12,15);
+}
+
+// GAME OVER
+function endGame(){
+  gameOver = true;
+  document.getElementById("finalScore").innerText = score;
+  document.getElementById("finalLevel").innerText = level;
+  document.getElementById("gameOver").style.display="block";
+}
+
+// LEVEL UP
+function checkLevel(){
+  if(score >= level * 500){
+    level++;
+    document.getElementById("level").innerText = level;
+    showQuiz();
+  }
+}
+
+// RESTART
+function restart(){
+  location.reload();
+}
+
+// LOOP
+function update(){
+  if(gameOver) return;
+
+  if(!paused){
+    ctx.clearRect(0,0,W,H);
+    drawRoad();
+    drawCar(player.x,player.y,player.w,player.h,"#00e676");
+
+    enemies.forEach(e=>{
+      e.y += e.speed;
+      drawCar(e.x,e.y,e.w,e.h,e.color);
+
+      if(
+        player.x < e.x+e.w &&
+        player.x+player.w > e.x &&
+        player.y < e.y+e.h &&
+        player.y+player.h > e.y
+      ){
+        endGame();
+      }
+    });
+
+    enemies = enemies.filter(e=>e.y < H);
+    roadOffset += 5;
+    score++;
+    document.getElementById("score").innerText = score;
+    checkLevel();
+  }
+  requestAnimationFrame(update);
+}
+
+update();
+</script>
+
+</body>
+</html>
